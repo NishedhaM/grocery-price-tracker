@@ -42,8 +42,10 @@ def upsert_snapshot(conn: sqlite3.Connection, row: dict) -> None:
     """
     row = dict(row)  # don't mutate caller's dict
     row.setdefault("item_name_normalized", normalize_name(row.get("item_name")))
-    if isinstance(row.get("raw_json"), (dict, list)):
-        row["raw_json"] = json.dumps(row["raw_json"], ensure_ascii=False)
+    # raw_json is no longer stored. It made up over half of the database and
+    # pushed db/grocery_prices.db past GitHub's 100 MB file limit; every field
+    # the analysis needs is already in its own column.
+    row["raw_json"] = None
 
     columns = [
         "scrape_date", "scraped_at", "store", "source_stream", "category",
