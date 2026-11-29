@@ -23,7 +23,7 @@ import requests
 from .. import basket, config
 
 
-def _get_session_cookies() -> tuple[dict, str | None]:
+def _fetch_cookies_once(wait_seconds: int) -> tuple[dict, str | None]:
     from selenium import webdriver
     from selenium.webdriver.chrome.service import Service
     from webdriver_manager.chrome import ChromeDriverManager
@@ -32,12 +32,20 @@ def _get_session_cookies() -> tuple[dict, str | None]:
     options.add_argument("--headless=new")
     options.add_argument("--disable-blink-features=AutomationControlled")
     options.add_argument("--no-sandbox")
+    options.add_argument("--disable-dev-shm-usage")  # small /dev/shm on CI runners
 
     driver = webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=options)
     try:
         driver.get(config.KEELLS_HOME_URL)
-        time.sleep(6)
+        # The auth_cookie_<id> cookie is minted by the site's JavaScript some
+        # time after the page loads. A fixed sleep(6) races against that on
+        # slow CI runners, so poll for the cookie instead of guessing.
+        deadline = time.time() + wait_seconds
         cookies_raw = driver.get_cookies()
+        while time.time() < deadline and not any(
+                c["name"].startswith("auth_cookie") for c in cookies_raw):
+            time.sleep(2)
+            cookies_raw = driver.get_cookies()
     finally:
         driver.quit()
 
@@ -47,7 +55,23 @@ def _get_session_cookies() -> tuple[dict, str | None]:
         cookies[c["name"]] = c["value"]
         if c["name"].startswith("auth_cookie"):
             usersessionid = c["name"].replace("auth_cookie_", "")
+    if not usersessionid:
+        print(f"[info] Keells: no auth_cookie after {wait_seconds}s; "
+              f"cookies seen = {sorted(cookies)}")
     return cookies, usersessionid
+
+
+def _get_session_cookies(attempts: int = 3, wait_seconds: int = 40) -> tuple[dict, str | None]:
+    """Try up to `attempts` fresh browser sessions; the failure is
+    intermittent (run_log shows most days succeed), so a retry usually fixes it."""
+    cookies: dict = {}
+    for attempt in range(1, attempts + 1):
+        cookies, usersessionid = _fetch_cookies_once(wait_seconds)
+        if usersessionid:
+            return cookies, usersessionid
+        print(f"[warn] Keells: attempt {attempt}/{attempts} got no session cookie")
+        time.sleep(5)
+    return cookies, None
 
 
 def _to_row(item: dict, *, scrape_date: str, scraped_at: str, category: str,
