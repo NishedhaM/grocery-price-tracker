@@ -2,16 +2,28 @@ name: Daily grocery price scrape
 
 on:
   schedule:
-    # 16:30 UTC = 22:00 (10 PM) Asia/Colombo — adjust to taste.
+    # 16:30 UTC = 22:00 (10 PM) Asia/Colombo - adjust to taste.
     - cron: "30 16 * * *"
   workflow_dispatch: {}   # lets you trigger a run manually from the Actions tab
 
 permissions:
   contents: write   # needed to commit the updated database back to the repo
 
+concurrency:
+  group: daily-scrape
+  cancel-in-progress: false
+
 jobs:
   scrape:
-    runs-on: ubuntu-latest
+    # Cargills blocks GitHub's hosted runners (HTTP 403 since 1 Dec 2026), so
+    # this job runs on a self-hosted runner installed on the project owner's
+    # Windows PC. If the PC is off at 10 PM, GitHub queues the job and starts
+    # it as soon as the runner is back online (queued jobs wait up to 24 h).
+    runs-on: [self-hosted, windows]
+    timeout-minutes: 120
+    env:
+      PYTHONUTF8: "1"   # Windows console defaults to a legacy encoding
+
     steps:
       - uses: actions/checkout@v4
 
@@ -20,44 +32,14 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: python -m pip install -r requirements.txt
 
       - name: Run daily scrape
         run: python -m src.run_daily
 
-      - name: Verify database integrity
-        # A run can crash mid-write and leave db/grocery_prices.db
-        # truncated or page-corrupted on disk. Check it BEFORE the
-        # commit step decides what to do with it — a corrupted file
-        # must never be allowed to overwrite the last good commit.
+      - name: Verify database integrity and commit it
+        # always() so a store failing for real (a changed page, a blocked
+        # bot check) never causes the whole day's successfully-scraped data
+        # to be discarded.
         if: always()
-        id: integrity
-        run: |
-          if python3 -c "import sqlite3, sys; conn = sqlite3.connect('db/grocery_prices.db'); result = conn.execute('PRAGMA integrity_check').fetchall(); sys.exit(0 if result == [('ok',)] else 1)"; then
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::db/grocery_prices.db failed PRAGMA integrity_check after this run. This run's changes will be discarded so a corrupted database is never committed; the last good commit is kept."
-          fi
-
-      - name: Commit updated database
-        # always() so a store failing for real (a changed page, a
-        # rotated campaign ID, a blocked bot check) never causes the
-        # whole day's successfully-scraped data to be silently
-        # discarded — run_daily.py already tolerates a single store
-        # failing (that's what its non-zero exit code is reporting),
-        # so this step should still save whatever *did* come in.
-        # But if the integrity check above failed, the file itself is
-        # broken (not just incomplete), so discard it instead of
-        # committing it — git checkout restores the last good commit.
-        if: always()
-        run: |
-          git config user.name "grocery-price-bot"
-          git config user.email "actions@users.noreply.github.com"
-          if [ "${{ steps.integrity.outputs.ok }}" != "true" ]; then
-            echo "Discarding db/grocery_prices.db from this run — it failed the integrity check."
-            git checkout -- db/grocery_prices.db
-          fi
-          git add db/grocery_prices.db
-          git diff --cached --quiet || git commit -m "Daily scrape: $(date -u +%Y-%m-%d)"
-          git push
+        run: python scripts/ci_commit_db.py
