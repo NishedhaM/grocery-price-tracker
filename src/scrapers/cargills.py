@@ -156,10 +156,20 @@ def _post_category(client: CargillsClient, *, referer: str, category_id: str = "
     return []
 
 
+def _num(value):
+    """'1,072.50' -> 1072.5 (the site formats prices of 1,000 and over with a comma)."""
+    if value is None or value == "":
+        return value
+    try:
+        return float(str(value).replace(",", "").strip())
+    except ValueError:
+        return value
+
+
 def _to_row(item: dict, *, scrape_date: str, scraped_at: str, category: str,
             source_stream: str, source_url: str) -> dict:
-    price = item.get("Price") or item.get("SellingPrice") or item.get("SalePrice")
-    mrp = item.get("MRP") or item.get("Mrp")
+    price = _num(item.get("Price") or item.get("SellingPrice") or item.get("SalePrice"))
+    mrp = _num(item.get("MRP") or item.get("Mrp"))
     discount = item.get("DiscountAmount") or item.get("Discount")
     discount_pct = None
     try:
@@ -191,20 +201,29 @@ def _to_row(item: dict, *, scrape_date: str, scraped_at: str, category: str,
     }
 
 
-def scrape_basket(client: CargillsClient, *, scrape_date: str, scraped_at: str) -> list[dict]:
-    """Search Cargills for every basket item; keep the top results."""
+def basket_candidates(products: list[dict], *, scrape_date: str, scraped_at: str) -> list[dict]:
+    """Pick the basket candidates out of the downloaded department lists.
+
+    Cargills' own website search stopped returning results in December 2026
+    (every term gives "No Products Found"), so the basket search is done
+    here instead: a product is a candidate for a basket item when its name
+    contains every must_contain word and none of the must_not_contain words
+    (the same rule basket.pick_best applies afterwards). The rows are stored
+    exactly like the old search results (source_stream = 'basket',
+    category = basket_id), so nothing downstream changes.
+    """
     rows: list[dict] = []
     for item in basket.load_basket():
-        try:
-            items = _post_category(client, referer=config.CARGILLS_HOME_URL,
-                                   search=item["search_term"], page_size=40)
-        except Exception as exc:  # noqa: BLE001 - one search must not stop the rest
-            print(f"[warn] Cargills basket search '{item['search_term']}' failed: {exc}")
-            continue
-        rows.extend(_to_row(i, scrape_date=scrape_date, scraped_at=scraped_at,
-                             category=item["basket_id"], source_stream="basket",
-                             source_url=config.CARGILLS_HOME_URL) for i in items[:40])
-        time.sleep(config.SEARCH_DELAY_SECONDS)
+        seen: set = set()
+        for p in products:
+            name = str(p.get("ItemName") or "")
+            key = p.get("SKUCODE") or name
+            if key in seen or not basket.acceptable(name, item):
+                continue
+            seen.add(key)
+            rows.append(_to_row(p, scrape_date=scrape_date, scraped_at=scraped_at,
+                                 category=item["basket_id"], source_stream="basket",
+                                 source_url=config.CARGILLS_HOME_URL))
     return rows
 
 
@@ -215,13 +234,18 @@ def scrape_all(scrape_date: str | None = None) -> list[dict]:
     rows: list[dict] = []
     empty: list[str] = []
     try:
+        downloaded: list[dict] = []
         for cat in config.CARGILLS_CATALOG_CATEGORIES:
             items = _post_category(client, referer=cat["referer"], category_id=cat["category_id"])
             if not items:
                 empty.append(cat["key"])
-            rows.extend(_to_row(i, scrape_date=scrape_date, scraped_at=scraped_at,
-                                 category=cat["key"], source_stream="catalog",
-                                 source_url=cat["referer"]) for i in items)
+            downloaded.extend(items)
+            if cat.get("store_rows", True):
+                rows.extend(_to_row(i, scrape_date=scrape_date, scraped_at=scraped_at,
+                                     category=cat["key"], source_stream="catalog",
+                                     source_url=cat["referer"]) for i in items)
+        print(f"[info] Cargills: downloaded {len(downloaded)} products from "
+              f"{len(config.CARGILLS_CATALOG_CATEGORIES)} departments")
 
         for coll in config.CARGILLS_PROMO_COLLECTIONS:
             items = _post_category(client, referer=coll["referer"],
@@ -232,7 +256,12 @@ def scrape_all(scrape_date: str | None = None) -> list[dict]:
                                  category=coll["key"], source_stream="promotion",
                                  source_url=coll["referer"]) for i in items)
 
-        rows.extend(scrape_basket(client, scrape_date=scrape_date, scraped_at=scraped_at))
+        basket_rows = basket_candidates(downloaded, scrape_date=scrape_date, scraped_at=scraped_at)
+        print(f"[info] Cargills: {len(basket_rows)} basket candidate rows")
+        if not basket_rows:
+            # A run with no basket rows is useless for the thesis; fail loudly.
+            raise RuntimeError("Cargills: no basket candidates found in the department lists")
+        rows.extend(basket_rows)
     finally:
         client.close()
 

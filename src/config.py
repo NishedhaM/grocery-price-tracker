@@ -21,16 +21,119 @@ CARGILLS_BASE_URL = "https://cargillsonline.com/Web/GetMenuCategoryItemsPagingV3
 CARGILLS_ENDPOINTS = [CARGILLS_BASE_URL, "https://cargillsonline.com/Web/GetMenuCategoryItemsPagingV2/"]
 CARGILLS_HOME_URL = "https://cargillsonline.com/"
 
+# Cargills departments (stable category ids). All of them are downloaded every day
+# because the website search stopped working in December 2026 (every search term
+# returns "No Products Found"), so basket items are now picked from these lists
+# by src/scrapers/cargills.py. "store_rows" True = every product is saved as a
+# catalog row; False = only products that are basket candidates are saved.
 CARGILLS_CATALOG_CATEGORIES = [
     {
         "key": "vegetables",
         "category_id": "MjM=",
         "referer": "https://cargillsonline.com/Product/Vegetables?IC=MjM=&NC=VmVnZXRhYmxlcw==",
+        "store_rows": True,
     },
     {
         "key": "fruits",
         "category_id": "OQ==",
         "referer": "https://cargillsonline.com/Product/Fruits?IC=OQ==&NC=RnJ1aXRz",
+        "store_rows": True,
+    },
+    {
+        "key": "baby_products",
+        "category_id": "Mg==",
+        "referer": "https://cargillsonline.com/Product/Baby-Products?IC=Mg==&NC=QmFieSBQcm9kdWN0cw==",
+        "store_rows": False,
+    },
+    {
+        "key": "dairy",
+        "category_id": "Ng==",
+        "referer": "https://cargillsonline.com/Product/Dairy?IC=Ng==&NC=RGFpcnk=",
+        "store_rows": False,
+    },
+    {
+        "key": "beverages",
+        "category_id": "Mw==",
+        "referer": "https://cargillsonline.com/Product/Beverages?IC=Mw==&NC=QmV2ZXJhZ2Vz",
+        "store_rows": False,
+    },
+    {
+        "key": "food_cupboard",
+        "category_id": "Nw==",
+        "referer": "https://cargillsonline.com/Product/Food-Cupboard?IC=Nw==&NC=Rm9vZCBDdXBib2FyZA==",
+        "store_rows": False,
+    },
+    {
+        "key": "household",
+        "category_id": "MTA=",
+        "referer": "https://cargillsonline.com/Product/Household?IC=MTA=&NC=SG91c2Vob2xk",
+        "store_rows": False,
+    },
+    {
+        "key": "cooking_essentials",
+        "category_id": "NA==",
+        "referer": "https://cargillsonline.com/Product/Cooking-Essentials?IC=NA==&NC=Q29va2luZyBFc3NlbnRpYWxz",
+        "store_rows": False,
+    },
+    {
+        "key": "bakery",
+        "category_id": "MQ==",
+        "referer": "https://cargillsonline.com/Product/Bakery?IC=MQ==&NC=QmFrZXJ5",
+        "store_rows": False,
+    },
+    {
+        "key": "frozen_food",
+        "category_id": "OA==",
+        "referer": "https://cargillsonline.com/Product/Frozen-Food?IC=OA==&NC=RnJvemVuIEZvb2Q=",
+        "store_rows": False,
+    },
+    {
+        "key": "meats",
+        "category_id": "MTE=",
+        "referer": "https://cargillsonline.com/Product/Meats?IC=MTE=&NC=TWVhdHM=",
+        "store_rows": False,
+    },
+    {
+        "key": "seafood",
+        "category_id": "MTk=",
+        "referer": "https://cargillsonline.com/Product/Seafood?IC=MTk=&NC=U2VhZm9vZA==",
+        "store_rows": False,
+    },
+    {
+        "key": "snacks_and_confectionery",
+        "category_id": "MTg=",
+        "referer": "https://cargillsonline.com/Product/Snacks-And-Confectionery?IC=MTg=&NC=U25hY2tzICYgQ29uZmVjdGlvbmVyeQ==",
+        "store_rows": False,
+    },
+    {
+        "key": "rice",
+        "category_id": "MTc=",
+        "referer": "https://cargillsonline.com/Product/Rice?IC=MTc=&NC=UmljZQ==",
+        "store_rows": False,
+    },
+    {
+        "key": "seeds_and_spices",
+        "category_id": "MjA=",
+        "referer": "https://cargillsonline.com/Product/Seeds-And-Spices?IC=MjA=&NC=U2VlZHMgJiBTcGljZXM=",
+        "store_rows": False,
+    },
+    {
+        "key": "desserts_and_ingredients",
+        "category_id": "NQ==",
+        "referer": "https://cargillsonline.com/Product/Desserts-And-Ingredients?IC=NQ==&NC=RGVzc2VydHMgJiBJbmdyZWRpZW50cw==",
+        "store_rows": False,
+    },
+    {
+        "key": "tea_and_coffee",
+        "category_id": "MjE=",
+        "referer": "https://cargillsonline.com/Product/Tea-And-Coffee?IC=MjE=&NC=VGVhICYgQ29mZmVl",
+        "store_rows": False,
+    },
+    {
+        "key": "health_and_beauty",
+        "category_id": "NDI=",
+        "referer": "https://cargillsonline.com/Product/Health-And-Beauty?IC=NDI=&NC=SGVhbHRoICYgQmVhdXR5",
+        "store_rows": False,
     },
 ]
 
