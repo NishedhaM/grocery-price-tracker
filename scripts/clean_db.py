@@ -68,16 +68,28 @@ def build_basket_picks(conn):
         scrape_date TEXT, store TEXT, basket_id TEXT, snapshot_id INTEGER, item_name TEXT,
         pack_size_ratio REAL, scaled_price REAL, item_median REAL, flag TEXT,
         PRIMARY KEY (scrape_date, store, basket_id))""")
-    groups = defaultdict(list)
-    for r in conn.execute("SELECT id, scrape_date, store, category, item_name, price, unit, uom "
-                          "FROM price_snapshots WHERE source_stream = 'basket'"):
-        groups[(r[1], r[2], r[3])].append(dict(id=r[0], item_name=r[4], price=r[5], unit=r[6], uom=r[7]))
+    # Candidates for a basket item = the search results stored for that item
+    # PLUS the store's catalogue rows (Keells departments, Cargills vegetables
+    # and fruits) of the same day: a product that another item's search
+    # returned can still be the right one. 'promotion' rows are left out
+    # (they only list the products on offer that day, which would make the
+    # chosen product jump around).
+    own = defaultdict(list)      # (date, store, basket_id) -> rows from that item's own search
+    pool = defaultdict(list)     # (date, store) -> catalogue rows
+    for r in conn.execute("SELECT id, scrape_date, store, category, item_name, price, unit, uom, source_stream "
+                          "FROM price_snapshots WHERE source_stream IN ('basket', 'catalog')"):
+        row = dict(id=r[0], item_name=r[4], price=r[5], unit=r[6], uom=r[7])
+        if r[8] == "basket":
+            own[(r[1], r[2], r[3])].append(row)
+        else:
+            pool[(r[1], r[2])].append(row)
     picks = []
-    for (date, store, bid), cands in groups.items():
-        item = items.get(bid)
-        best = basket.pick_best(cands, item) if item else None
-        if best:
-            picks.append([date, store, bid, best["id"], best["item_name"], best["size_ratio"], best["scaled_price"]])
+    for (date, store) in sorted({(d, s) for d, s, _ in own} | set(pool)):
+        for bid, item in items.items():
+            cands = own.get((date, store, bid), []) + pool.get((date, store), [])
+            best = basket.pick_best(cands, item) if cands else None
+            if best:
+                picks.append([date, store, bid, best["id"], best["item_name"], best["size_ratio"], best["scaled_price"]])
     by_item = defaultdict(list)
     for p in picks:
         by_item[p[2]].append(p[6])

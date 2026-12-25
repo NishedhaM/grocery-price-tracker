@@ -114,21 +114,27 @@ def fetch_basket(scrape_date: str | None = None) -> list[dict]:
     session = requests.Session()
     session.cookies.update(config.ARPICO_STORE_COOKIES)
     rows: list[dict] = []
+    page_size, max_pages = 40, 4    # broad words ("coconut", "salt") have far more than 40 hits
     for b in basket.load_basket():
-        params = {"route": "product/search", "search": b["search_term"], "language": "en-gb", "limit": "40"}
-        try:
-            resp = session.get(config.ARPICO_PROMOTIONS_URL, params=params, headers=headers, timeout=30)
-            resp.raise_for_status()
-        except requests.RequestException as exc:
-            print(f"[warn] Arpico basket search '{b['search_term']}' failed: {exc}")
-            continue
-        soup = BeautifulSoup(resp.text, "html.parser")
-        for card in soup.select(".product-thumb")[:40]:
-            row = _to_row(card, scrape_date=scrape_date, scraped_at=scraped_at,
-                          source_stream="basket", category=b["basket_id"])
-            if row:
-                rows.append(row)
-        time.sleep(config.SEARCH_DELAY_SECONDS)
+        for page in range(1, max_pages + 1):
+            params = {"route": "product/search", "search": b["search_term"], "language": "en-gb",
+                      "limit": str(page_size), "page": str(page)}
+            try:
+                resp = session.get(config.ARPICO_PROMOTIONS_URL, params=params, headers=headers, timeout=30)
+                resp.raise_for_status()
+            except requests.RequestException as exc:
+                print(f"[warn] Arpico basket search '{b['search_term']}' page {page} failed: {exc}")
+                break
+            soup = BeautifulSoup(resp.text, "html.parser")
+            cards = soup.select(".product-thumb")
+            for card in cards:
+                row = _to_row(card, scrape_date=scrape_date, scraped_at=scraped_at,
+                              source_stream="basket", category=b["basket_id"])
+                if row:
+                    rows.append(row)
+            time.sleep(config.SEARCH_DELAY_SECONDS)
+            if len(cards) < page_size:   # last page
+                break
     return rows
 
 
