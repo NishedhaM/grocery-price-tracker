@@ -1,19 +1,22 @@
-"""CI helper: integrity-check db/grocery_prices.db, then commit and push it.
+"""CI helper for the daily job. Two modes:
 
-Replaces the bash steps that used to live in the workflow, so the same
-step works on a Windows self-hosted runner as well as on Linux.
+    python scripts/ci_commit_db.py backup   # before the scrape
+    python scripts/ci_commit_db.py commit   # after the scrape (default)
 
-A run can crash mid-write and leave the database truncated or corrupted.
-It is checked BEFORE committing: a corrupted file must never overwrite the
-last good commit, so in that case it is restored with `git checkout`.
-The commit runs even when a scraper failed, so the stores that did work
-still get saved (run_daily.py reports a failing store with exit code 1).
+The live database stays on the runner's PC (path in GROCERY_DB_PATH, default
+db/grocery_prices.db) and is NOT committed: it would pass GitHub's 100 MB file
+limit within weeks. What goes to GitHub instead is a small compressed export of
+each day's rows (data/daily/, see scripts/export_daily.py), from which
+scripts/import_daily.py can rebuild the whole database at any time.
 
-If the push is rejected because someone else pushed to master while this
-run was scraping (a second queued run, or a push from the owner's PC), the
-newer database from origin is taken as the base and this run's rows are
-merged into it, then the push is retried. Rows are matched on the tables'
-natural keys, so merging the same run twice never creates duplicates.
+backup  copies the database to <database>.bak if it passes PRAGMA integrity_check.
+commit  checks the database (a run that crashed mid-write can leave it corrupted:
+        in that case the backup is put back), exports the days that are missing
+        or may have changed, commits data/daily and pushes. A rejected push
+        (someone pushed meanwhile) is retried after `git pull --rebase`; the
+        daily files are separate per day, so this does not conflict.
+The commit step runs even when a scraper failed (run_daily.py reports that with
+exit code 1) so the stores that did work are still saved.
 """
 import datetime as dt
 import os
@@ -21,78 +24,49 @@ import shutil
 import sqlite3
 import subprocess
 import sys
-import tempfile
+from pathlib import Path
 
-DB = "db/grocery_prices.db"
-BRANCH = "master"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import export_daily  # noqa: E402
+
+DB = Path(os.environ.get("GROCERY_DB_PATH") or "db/grocery_prices.db")
+BAK = DB.with_name(DB.name + ".bak")
 MAX_PUSH_ATTEMPTS = 4
-
-# table -> columns that identify a row (NULLs compared with IS, so they match)
-KEYS = {
-    "price_snapshots": ["scrape_date", "store", "source_stream", "category", "item_name", "sku"],
-    "credit_card_promos": ["logged_date", "bank", "merchant", "title"],
-    "run_log": ["run_at", "store"],
-}
 
 
 def run(*cmd, check=True):
-    print("+", " ".join(cmd), flush=True)
+    print("+", " ".join(str(c) for c in cmd), flush=True)
     return subprocess.run(cmd, check=check)
 
 
-def db_ok(path: str = DB) -> bool:
+def db_ok(path: Path = DB) -> bool:
     try:
         conn = sqlite3.connect(path)
         try:
-            result = conn.execute("PRAGMA integrity_check").fetchall()
+            return conn.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
         finally:
             conn.close()
-        return result == [("ok",)]
     except sqlite3.Error as exc:
         print(f"integrity check could not run: {exc}")
         return False
 
 
-def merge_into(base_db: str, ours_db: str) -> None:
-    """Copy rows that exist in ours_db but not in base_db into base_db."""
-    conn = sqlite3.connect(base_db)
+def backup() -> int:
+    if not DB.exists():
+        print(f"no database at {DB} yet; nothing to back up")
+        return 0
+    if not db_ok():
+        print(f"::warning::{DB} is not healthy; the previous backup {BAK} is kept")
+        return 0
+    src = sqlite3.connect(DB)
+    dst = sqlite3.connect(BAK)
     try:
-        conn.execute("ATTACH DATABASE ? AS ours", (ours_db,))
-        for table, keys in KEYS.items():
-            cols = [r[1] for r in conn.execute(f"PRAGMA main.table_info({table})") if r[1] != "id"]
-            ours_cols = {r[1] for r in conn.execute(f"PRAGMA ours.table_info({table})")}
-            cols = [c for c in cols if c in ours_cols]
-            col_list = ", ".join(cols)
-            same = " AND ".join(f"m.{k} IS o.{k}" for k in keys)
-            cur = conn.execute(
-                f"INSERT INTO main.{table} ({col_list}) "
-                f"SELECT {', '.join('o.' + c for c in cols)} FROM ours.{table} o "
-                f"WHERE NOT EXISTS (SELECT 1 FROM main.{table} m WHERE {same})"
-            )
-            print(f"merged {cur.rowcount} new row(s) into {table}", flush=True)
-        conn.commit()
-        conn.execute("DETACH DATABASE ours")
+        src.backup(dst)
     finally:
-        conn.close()
-
-
-def rebase_onto_origin() -> None:
-    """Re-base our DB commit onto origin's newest commit, merging the rows."""
-    run("git", "fetch", "origin", BRANCH)
-    tmp_dir = tempfile.mkdtemp(prefix="grocery-merge-")
-    ours = os.path.join(tmp_dir, "ours.db")
-    try:
-        shutil.copyfile(DB, ours)
-        run("git", "reset", "--hard", f"origin/{BRANCH}")
-        merge_into(DB, ours)
-        if not db_ok():
-            raise RuntimeError("merged database failed integrity_check")
-        run("git", "add", DB)
-        if subprocess.run(["git", "diff", "--cached", "--quiet"]).returncode != 0:
-            today = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
-            run("git", "commit", "-m", f"Daily scrape: {today} (merged)")
-    finally:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
+        dst.close()
+        src.close()
+    print(f"backup written: {BAK}")
+    return 0
 
 
 def push_with_retry() -> int:
@@ -101,29 +75,40 @@ def push_with_retry() -> int:
             return 0
         if attempt == MAX_PUSH_ATTEMPTS:
             break
-        print(f"push rejected (attempt {attempt}); merging with origin and retrying", flush=True)
-        rebase_onto_origin()
-    print("::error::could not push the database after several attempts")
+        print(f"push rejected (attempt {attempt}); pulling and retrying", flush=True)
+        if run("git", "pull", "--rebase", "-X", "theirs", check=False).returncode != 0:
+            run("git", "rebase", "--abort", check=False)
+    print("::error::could not push the daily export after several attempts")
     return 1
 
 
-def main() -> int:
+def commit() -> int:
     run("git", "config", "user.name", "grocery-price-bot")
     run("git", "config", "user.email", "actions@users.noreply.github.com")
 
     if not db_ok():
-        print(f"::warning::{DB} failed PRAGMA integrity_check after this run. "
-              "This run's changes are discarded so a corrupted database is never "
-              "committed; the last good commit is kept.")
-        run("git", "checkout", "--", DB)
+        if BAK.exists():
+            print(f"::warning::{DB} failed PRAGMA integrity_check after this run. "
+                  f"This run's data is lost; the backup from before the run is restored.")
+            shutil.copyfile(BAK, DB)
+        else:
+            print(f"::error::{DB} is corrupted and there is no backup")
+            return 1
 
-    run("git", "add", DB)
-    has_changes = subprocess.run(["git", "diff", "--cached", "--quiet"]).returncode != 0
-    if has_changes:
+    conn = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
+    try:
+        days = export_daily.export_missing(conn)
+    finally:
+        conn.close()
+    print(f"exported days: {', '.join(days) if days else 'none'}")
+
+    run("git", "add", "data/daily")
+    if subprocess.run(["git", "diff", "--cached", "--quiet"]).returncode != 0:
         today = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
-        run("git", "commit", "-m", f"Daily scrape: {today}")
+        run("git", "commit", "-m", f"Daily scrape export: {today}")
     return push_with_retry()
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    mode = sys.argv[1] if len(sys.argv) > 1 else "commit"
+    sys.exit(backup() if mode == "backup" else commit())

@@ -9,11 +9,16 @@ schedules can occasionally fire twice or be re-run manually.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from pathlib import Path
 from typing import Iterable
 
-DB_PATH = Path(__file__).resolve().parent.parent / "db" / "grocery_prices.db"
+# The live database can live outside the repository (the self-hosted runner keeps it
+# on the owner's PC); set GROCERY_DB_PATH to its location. Without it, the old
+# default db/grocery_prices.db inside the project is used.
+DB_PATH = Path(os.environ.get("GROCERY_DB_PATH")
+               or Path(__file__).resolve().parent.parent / "db" / "grocery_prices.db")
 SCHEMA_PATH = Path(__file__).resolve().parent.parent / "db" / "schema.sql"
 
 
