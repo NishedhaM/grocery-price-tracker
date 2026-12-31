@@ -1,0 +1,81 @@
+items,payment_options,rep,cards,seconds,status,total
+20,1,0,cash only,0.006,Optimal,18696.56
+20,1,1,cash only,0.005,Optimal,18643.9
+20,1,2,cash only,0.005,Optimal,13017.36
+20,1,3,cash only,0.005,Optimal,15899.19
+20,1,4,cash only,0.005,Optimal,17198.94
+20,2,0,peoples,0.013,Optimal,17782.82
+20,2,1,peoples,0.009,Optimal,13709.925
+20,2,2,hnb,0.018,Optimal,12882.745
+20,2,3,peoples,0.017,Optimal,18220.795
+20,2,4,peoples,0.01,Optimal,19807.35
+20,3,0,hnb+seylan,0.041,Optimal,17608.752
+20,3,1,hnb+seylan,0.025,Optimal,12445.51
+20,3,2,peoples+seylan,0.033,Optimal,15229.68
+20,3,3,seylan+peoples,0.032,Optimal,11246.225
+20,3,4,peoples+hnb,0.038,Optimal,13238.31
+20,4,0,peoples+hnb+seylan,0.192,Optimal,11895.402
+20,4,1,hnb+seylan+peoples,0.602,Optimal,15546.4
+20,4,2,peoples+seylan+hnb,0.302,Optimal,16963.127
+20,4,3,seylan+peoples+hnb,0.04,Optimal,12168.0
+20,4,4,peoples+hnb+seylan,0.056,Optimal,18064.35
+40,1,0,cash only,0.007,Optimal,34145.7
+40,1,1,cash only,0.007,Optimal,32461.46
+40,1,2,cash only,0.007,Optimal,38503.59
+40,1,3,cash only,0.007,Optimal,26691.67
+40,1,4,cash only,0.006,Optimal,26755.07
+40,2,0,peoples,0.021,Optimal,31740.03
+40,2,1,seylan,0.01,Optimal,32506.421
+40,2,2,seylan,0.01,Optimal,28672.496
+40,2,3,peoples,0.02,Optimal,32832.105
+40,2,4,peoples,0.026,Optimal,32926.595
+40,3,0,hnb+seylan,0.054,Optimal,30656.55
+40,3,1,peoples+hnb,0.038,Optimal,31208.305
+40,3,2,peoples+hnb,0.034,Optimal,34744.205
+40,3,3,peoples+hnb,0.039,Optimal,25755.353
+40,3,4,peoples+seylan,0.186,Optimal,32663.344
+40,4,0,hnb+peoples+seylan,0.069,Optimal,25417.236
+40,4,1,seylan+peoples+hnb,0.082,Optimal,32329.225
+40,4,2,seylan+hnb+peoples,0.345,Optimal,26569.134
+40,4,3,peoples+seylan+hnb,0.052,Optimal,25172.94
+40,4,4,hnb+peoples+seylan,0.098,Optimal,29152.588
+60,1,0,cash only,0.01,Optimal,45334.7
+60,1,1,cash only,0.008,Optimal,52902.6
+60,1,2,cash only,0.008,Optimal,53821.24
+60,1,3,cash only,0.008,Optimal,51603.1
+60,1,4,cash only,0.008,Optimal,53552.2
+60,2,0,peoples,0.036,Optimal,51045.26
+60,2,1,seylan,0.013,Optimal,41573.71
+60,2,2,peoples,0.07,Optimal,48993.1
+60,2,3,seylan,0.014,Optimal,45966.46
+60,2,4,seylan,0.013,Optimal,40127.21
+60,3,0,peoples+hnb,0.044,Optimal,48477.62
+60,3,1,hnb+seylan,0.045,Optimal,46795.882
+60,3,2,hnb+peoples,0.041,Optimal,45663.48
+60,3,3,seylan+peoples,0.043,Optimal,46559.285
+60,3,4,peoples+hnb,0.044,Optimal,48953.58
+60,4,0,hnb+peoples+seylan,0.512,Optimal,42161.303
+60,4,1,hnb+peoples+seylan,0.095,Optimal,45933.232
+60,4,2,peoples+seylan+hnb,0.301,Optimal,45420.053
+60,4,3,hnb+peoples+seylan,0.358,Optimal,46814.508
+60,4,4,hnb+seylan+peoples,0.316,Optimal,38947.635
+70,1,0,cash only,0.009,Optimal,60131.1
+70,1,1,cash only,0.009,Optimal,60131.1
+70,1,2,cash only,0.009,Optimal,60131.1
+70,1,3,cash only,0.008,Optimal,60131.1
+70,1,4,cash only,0.008,Optimal,60131.1
+70,2,0,hnb,0.015,Optimal,54527.25
+70,2,1,peoples,0.034,Optimal,58003.6
+70,2,2,seylan,0.014,Optimal,53344.26
+70,2,3,seylan,0.014,Optimal,53344.26
+70,2,4,seylan,0.014,Optimal,53344.26
+70,3,0,seylan+peoples,0.046,Optimal,53344.26
+70,3,1,peoples+seylan,0.047,Optimal,53344.26
+70,3,2,hnb+peoples,0.048,Optimal,54527.25
+70,3,3,hnb+peoples,0.047,Optimal,54527.25
+70,3,4,hnb+peoples,0.048,Optimal,54527.25
+70,4,0,hnb+seylan+peoples,0.136,Optimal,51081.322
+70,4,1,hnb+seylan+peoples,0.137,Optimal,51081.322
+70,4,2,hnb+peoples+seylan,0.137,Optimal,51081.322
+70,4,3,hnb+seylan+peoples,0.137,Optimal,51081.322
+70,4,4,hnb+seylan+peoples,0.136,Optimal,51081.322

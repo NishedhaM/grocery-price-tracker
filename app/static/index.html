@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grocery Saver</title>
+<style>
+:root{--green:#1a7f5a;--green-d:#14664a;--green-l:#e6f4ee;--ink:#1d2733;--mut:#5f6b7a;--line:#dde3ea;--bg:#f4f7f6;--warn:#fff4d6;--warn-b:#e6c35c;--red:#b3361f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:0 14px 120px}
+header{background:var(--green);color:#fff;padding:18px 0 16px}
+header .wrap{padding-bottom:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:26px}
+header p{margin:2px 0 0;opacity:.9;font-size:15px}
+.badge{background:rgba(255,255,255,.16);border-radius:10px;padding:8px 12px;font-size:14px;text-align:right}
+.badge button{margin-left:8px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:16px}
+.card h2{margin:0 0 4px;font-size:19px}
+.card h2 .n{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--green);color:#fff;align-items:center;justify-content:center;font-size:14px;margin-right:8px}
+.hint{color:var(--mut);font-size:14px;margin:0 0 12px}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px}
+button:hover{border-color:var(--green)}
+button.primary{background:var(--green);border-color:var(--green);color:#fff;font-weight:600;padding:12px 22px;font-size:17px}
+button.primary:hover{background:var(--green-d)}
+button:disabled{opacity:.55;cursor:default}
+button.small{padding:5px 10px;font-size:14px}
+input[type=text],input[type=search],input[type=date],input[type=month],input[type=number],select{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;max-width:100%}
+input[type=search]{width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cat{margin-top:14px}
+.cat h3{margin:0 0 6px;font-size:15px;color:var(--green-d);display:flex;justify-content:space-between}
+.cat h3 span{color:var(--mut);font-weight:400}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:8px}
+.item{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff}
+.item.on{border-color:var(--green);background:var(--green-l)}
+.item label{display:flex;gap:9px;align-items:center;cursor:pointer;flex:1;min-width:0}
+.item input[type=checkbox]{width:20px;height:20px;accent-color:var(--green)}
+.item .nm{overflow:hidden;text-overflow:ellipsis}
+.item .pk{color:var(--mut);font-size:13px}
+.qty{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.qty button{padding:2px 10px;font-size:18px;line-height:1.2}
+.qty input{width:58px;text-align:center;padding:6px 4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:10px 18px}
+.seg button.act{background:var(--green);color:#fff;font-weight:600}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px;z-index:5}
+.bar .in{max-width:980px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.warn{background:var(--warn);border:1px solid var(--warn-b);border-radius:10px;padding:9px 12px;margin:8px 0;font-size:14.5px}
+.err{background:#fde8e4;border:1px solid #e9a99c;color:var(--red);border-radius:10px;padding:9px 12px;margin-top:12px}
+.win{background:var(--green);color:#fff;border-radius:14px;padding:18px;margin-top:16px}
+.win .big{font-size:28px;font-weight:700;margin:2px 0}
+.win .sub{opacity:.95}
+.win .tot{display:flex;flex-wrap:wrap;gap:22px;margin-top:10px}
+.win .tot div b{display:block;font-size:22px}
+.store{border:1px solid var(--line);border-radius:12px;margin-top:12px;overflow:hidden}
+.store .hd{background:var(--green-l);padding:10px 14px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px}
+.store .hd b{font-size:18px;text-transform:capitalize}
+.store .pay{padding:8px 14px;border-bottom:1px solid var(--line);font-size:14.5px}
+.pill{display:inline-block;background:var(--green);color:#fff;border-radius:99px;padding:1px 10px;font-size:13px;margin-right:6px}
+.pill.no{background:#8a95a3}
+table{width:100%;border-collapse:collapse}
+th,td{padding:7px 14px;text-align:left;font-size:15px}
+th{color:var(--mut);font-weight:500;font-size:13.5px;border-bottom:1px solid var(--line)}
+td.r,th.r{text-align:right}
+tr+tr td{border-top:1px solid #eef1f4}
+tfoot td{font-weight:600;border-top:1px solid var(--line)}
+.rank{display:grid;grid-template-columns:minmax(120px,210px) 1fr auto;gap:8px 12px;align-items:center;margin-top:6px;font-size:15px}
+.rank .b{height:14px;background:#e8eef0;border-radius:7px;overflow:hidden}
+.rank .b i{display:block;height:100%;background:var(--green)}
+.rank .top{font-weight:700}
+.muted{color:var(--mut);font-size:14px}
+details summary{cursor:pointer;font-weight:600}
+@media (max-width:560px){h1{font-size:22px}.win .big{font-size:23px}.items{grid-template-columns:1fr}th,td{padding:6px 8px}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="/static/vendor/react.production.min.js"></script>
+<script src="/static/vendor/react-dom.production.min.js"></script>
+<script>
+"use strict";
+const e = React.createElement;
+const { useState, useEffect, useRef, useMemo } = React;
+const rs = (n) => "Rs " + Math.round(n).toLocaleString("en-US");
+const pct = (n) => (Math.round(n * 10) / 10).toFixed(1) + "%";
+const CAT = { biscuits_snacks: "Biscuits & snacks", canned_preserved: "Canned & preserved", flour_baking: "Flour & baking",
+  household_cleaning: "Household & cleaning", meat_fish_packaged: "Meat & fish (packaged)", oils_condiments: "Oils & condiments",
+  rice_cereals: "Rice & cereals", personal_care: "Personal care" };
+const nice = (s) => CAT[s] || (s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, " "));
+const STORE = { keells: "Keells", cargills: "Cargills", arpico: "Arpico" };
+const METHOD = {
+  "B1 average_store": "Shopping at random stores",
+  "B2 best_single_store": "Everything at the one cheapest store",
+  "B3 greedy_item": "Cheapest store for each item (no card)",
+  "B4 greedy_plus_card": "Cheapest store per item, then use a card",
+};
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
+  const j = await r.json().catch(() => ({ ok: false, error: "The server did not answer correctly" }));
+  if (!r.ok && !j.error) j.error = "Something went wrong";
+  return j;
+}
+
+function ItemPicker({ items, cart, setCart }) {
+  const [q, setQ] = useState("");
+  const groups = useMemo(() => {
+    const g = {};
+    items.filter((i) => (i.name + " " + i.category).toLowerCase().includes(q.toLowerCase()))
+      .forEach((i) => { (g[i.category] = g[i.category] || []).push(i); });
+    return g;
+  }, [items, q]);
+  const toggle = (i) => setCart((c) => { const n = { ...c }; if (n[i.id] != null) delete n[i.id]; else n[i.id] = i.qty; return n; });
+  const setQty = (i, v) => setCart((c) => ({ ...c, [i.id]: v }));
+  return e("div", null,
+    e("div", { className: "row" },
+      e("input", { type: "search", placeholder: "Search items, e.g. rice, milk, onion", value: q, onChange: (ev) => setQ(ev.target.value), style: { flex: 1, minWidth: 200 } }),
+      e("button", { className: "small", onClick: () => { const c = {}; items.forEach((i) => (c[i.id] = i.qty)); setCart(c); } }, "Add whole basket (" + items.length + ")"),
+      e("button", { className: "small", onClick: () => setCart({}) }, "Clear all")),
+    Object.keys(groups).sort().map((cat) =>
+      e("div", { className: "cat", key: cat },
+        e("h3", null, nice(cat), e("span", null, groups[cat].filter((i) => cart[i.id] != null).length + " of " + groups[cat].length + " chosen")),
+        e("div", { className: "items" }, groups[cat].map((i) => {
+          const on = cart[i.id] != null;
+          return e("div", { className: "item" + (on ? " on" : ""), key: i.id },
+            e("label", null,
+              e("input", { type: "checkbox", checked: on, onChange: () => toggle(i) }),
+              e("span", { className: "nm" }, i.name, " ", e("span", { className: "pk" }, "(" + i.pack + ")"))),
+            on && e("div", { className: "qty" },
+              e("button", { onClick: () => setQty(i, Math.max(0.5, (Number(cart[i.id]) || 1) - 1)) }, "\u2212"),
+              e("input", { type: "number", min: 0, step: "any", value: cart[i.id], onChange: (ev) => setQty(i, ev.target.value === "" ? "" : Number(ev.target.value)) }),
+              e("button", { onClick: () => setQty(i, (Number(cart[i.id]) || 0) + 1) }, "+")));
+        })))),
+    Object.keys(groups).length === 0 && e("p", { className: "muted" }, "No item matches your search."));
+}
+
+function Result({ res, info, planCards, onPlan }) {
+  const sel = res.selected;
+  const noCard = sel.keys.length === 0;
+  const best = res.best_single;
+  const overall = res.ranking[0];
+  const maxTotal = Math.max(...res.ranking.map((r) => r.total));
+  const minTotal = Math.min(...res.ranking.map((r) => r.total));
+  const copyList = () => {
+    const lines = ["Shopping plan - " + res.label, ""];
+    sel.stores.forEach((s) => {
+      lines.push(STORE[s.store] + " (" + s.day_label + ")" + (s.bank ? " - pay with " + s.bank + " card" : ""));
+      s.items.forEach((i) => lines.push("  - " + i.name + " (" + i.pack + ") x" + i.qty + "  " + rs(i.line)));
+      lines.push("  You pay: " + rs(s.pay), "");
+    });
+    lines.push("Total: " + rs(sel.total));
+    navigator.clipboard && navigator.clipboard.writeText(lines.join("\n"));
+  };
+  const options = [["best", "Best single card"], ["overall", "Best combination of cards"], ["none", "No card"]]
+    .concat(info.banks.map((b) => [b.key, b.name + " card only"]));
+  return e("div", null,
+    res.warnings.map((w, i) => e("div", { className: "warn", key: i }, w)),
+    res.not_priced.length > 0 && e("div", { className: "warn" }, "No price found for: " + res.not_priced.join(", ") + ". They are left out."),
+    e("div", { className: "win" },
+      e("div", { className: "sub" }, res.label),
+      e("div", { className: "big" }, noCard
+        ? (best ? "Pay with any card" : "No card discount applies")
+        : "Best card: " + sel.cards.join(" + ")),
+      e("div", { className: "sub" }, noCard
+        ? "None of the offers covers these items on this day, so a card will not make it cheaper."
+        : "You save " + rs(sel.saving) + " (" + pct(sel.saving_pct) + ") compared with paying with no card."),
+      e("div", { className: "tot" },
+        e("div", null, "Total to pay", e("b", null, rs(sel.total))),
+        e("div", null, "Stores to visit", e("b", null, sel.stores.length)))),
+    overall.keys.length > 1 && planCards === "best" && e("p", { className: "muted" },
+      "With two cards (" + overall.cards.join(" + ") + ") you could pay " + rs(overall.total) + " and save " + rs(overall.saving) + "."),
+    e("div", { className: "card" },
+      e("div", { className: "row", style: { justifyContent: "space-between" } },
+        e("h2", null, "Where to buy"),
+        e("div", { className: "row" },
+          e("span", { className: "muted" }, "Show the plan for"),
+          e("select", { value: Array.isArray(planCards) ? planCards[0] : planCards, onChange: (ev) => onPlan(ev.target.value) },
+            options.map((o) => e("option", { key: o[0], value: o[0] }, o[1]))),
+          e("button", { className: "small", onClick: copyList }, "Copy list"))),
+      sel.stores.map((s) =>
+        e("div", { className: "store", key: s.store },
+          e("div", { className: "hd" }, e("b", null, STORE[s.store] || s.store), e("span", null, "Go on " + s.day_label)),
+          e("div", { className: "pay" },
+            s.bank
+              ? [e("span", { className: "pill", key: "p" }, "Pay with " + s.bank), e("span", { key: "t" }, s.offer_text + " (saves " + rs(s.discount) + ")")]
+              : [e("span", { className: "pill no", key: "p" }, "No card offer"), e("span", { key: "t", className: "muted" }, "Pay with any card or cash.")]),
+          e("table", null,
+            e("thead", null, e("tr", null, e("th", null, "Item"), e("th", { className: "r" }, "Qty"), e("th", { className: "r" }, "Price"), e("th", { className: "r" }, "Total"))),
+            e("tbody", null, s.items.map((i) => e("tr", { key: i.id },
+              e("td", null, i.name, " ", e("span", { className: "muted" }, "(" + i.pack + ")")),
+              e("td", { className: "r" }, i.qty), e("td", { className: "r" }, rs(i.price)), e("td", { className: "r" }, rs(i.line))))),
+            e("tfoot", null,
+              e("tr", null, e("td", { colSpan: 3 }, "Bill"), e("td", { className: "r" }, rs(s.spend))),
+              s.discount > 0 && e("tr", null, e("td", { colSpan: 3 }, "Card discount"), e("td", { className: "r" }, "\u2212" + rs(s.discount))),
+              e("tr", null, e("td", { colSpan: 3 }, "You pay here"), e("td", { className: "r" }, rs(s.pay)))))))),
+    e("div", { className: "card" },
+      e("h2", null, "Which card is cheapest?"),
+      e("p", { className: "hint" }, "Total cost of the same list with each card. The shortest bar is the cheapest."),
+      e("div", { className: "rank" }, res.ranking.map((r, k) => [
+        e("div", { key: "n" + k, className: r.total === minTotal ? "top" : "" }, r.cards.join(" + ") || "No card"),
+        e("div", { key: "b" + k, className: "b" }, e("i", { style: { width: Math.max(8, (r.total / maxTotal) * 100) + "%" } })),
+        e("div", { key: "v" + k, className: r.total === minTotal ? "top" : "" }, rs(r.total) + (r.saving > 0 ? "  (saves " + pct(r.saving_pct) + ")" : ""))]))),
+    e("div", { className: "card" },
+      e("details", null,
+        e("summary", null, "How does this compare with simple ways of shopping?"),
+        e("table", { style: { marginTop: 8 } },
+          e("thead", null, e("tr", null, e("th", null, "Way of shopping"), e("th", { className: "r" }, "Cost"), e("th", { className: "r" }, "This plan saves"))),
+          e("tbody", null,
+            res.baselines.map((b) => e("tr", { key: b.name }, e("td", null, METHOD[b.name] || b.name), e("td", { className: "r" }, rs(b.cost)), e("td", { className: "r" }, pct(b.plan_saves_pct)))),
+            e("tr", { style: { fontWeight: 600 } }, e("td", null, "This app's plan"), e("td", { className: "r" }, rs(sel.total)), e("td", null)))),
+        e("p", { className: "muted" }, "Solved in " + sel.seconds + " s. Prices come from the store websites; prices on the shelf can differ a little."))));
+}
+
+function App() {
+  const [info, setInfo] = useState(null);
+  const [items, setItems] = useState([]);
+  const [cart, setCart] = useState({});
+  const [mode, setMode] = useState("day");
+  const [day, setDay] = useState("");
+  const [month, setMonth] = useState("");
+  const [visit, setVisit] = useState("");
+  const [maxStores, setMaxStores] = useState("");
+  const [res, setRes] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [planCards, setPlanCards] = useState("best");
+  const [msg, setMsg] = useState("");
+  const resRef = useRef(null);
+
+  useEffect(() => {
+    api("/api/info").then((i) => { setInfo(i); setDay(i.today); setMonth(i.today.slice(0, 7)); });
+    api("/api/items").then((j) => setItems(j.items || []));
+  }, []);
+
+  const chosen = Object.keys(cart).filter((k) => Number(cart[k]) > 0);
+  const run = async (plan) => {
+    setBusy(true); setError("");
+    const body = { mode, day, month, plan_cards: plan, visit_cost: Number(visit) || 0, max_stores: Number(maxStores) || null,
+      items: chosen.map((id) => ({ id, qty: Number(cart[id]) })) };
+    const j = await api("/api/optimize", body);
+    setBusy(false);
+    if (!j.ok) { setError(j.error || "Could not plan"); return; }
+    setRes(j); setPlanCards(plan);
+    setTimeout(() => resRef.current && resRef.current.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
+  const refresh = async () => {
+    setMsg("Updating prices...");
+    const j = await api("/api/refresh", {});
+    setMsg(j.ok ? "Prices updated." : (j.error || "Could not update prices"));
+    if (j.ok) setInfo(await api("/api/info"));
+  };
+
+  if (!info) return e("div", { className: "wrap" }, e("p", null, "Loading..."));
+  return e("div", null,
+    e("header", null, e("div", { className: "wrap" },
+      e("div", null, e("h1", null, "Grocery Saver"), e("p", null, "Cheapest store and best bank card for your shopping list")),
+      e("div", { className: "badge" },
+        info.newest_price_date ? "Prices from " + info.newest_price_date : "No prices yet",
+        e("button", { className: "small", onClick: refresh }, "Refresh prices"),
+        msg && e("div", { style: { fontSize: 13 } }, msg)))),
+    e("div", { className: "wrap" },
+      e("div", { className: "card" },
+        e("h2", null, e("span", { className: "n" }, "1"), "Choose your items"),
+        e("p", { className: "hint" }, "Tick what you want to buy and set how many packs. Pack sizes are shown in brackets."),
+        e(ItemPicker, { items, cart, setCart })),
+      e("div", { className: "card" },
+        e("h2", null, e("span", { className: "n" }, "2"), "When will you shop?"),
+        e("p", { className: "hint" }, "Card offers only work on certain days (for example Tuesdays), so the day matters."),
+        e("div", { className: "row" },
+          e("div", { className: "seg" },
+            e("button", { className: mode === "day" ? "act" : "", onClick: () => setMode("day") }, "One day"),
+            e("button", { className: mode === "month" ? "act" : "", onClick: () => setMode("month") }, "Whole month")),
+          mode === "day"
+            ? e("input", { type: "date", value: day, onChange: (ev) => setDay(ev.target.value) })
+            : e("input", { type: "month", value: month, onChange: (ev) => setMonth(ev.target.value) })),
+        e("p", { className: "hint", style: { marginTop: 8 } }, mode === "day"
+          ? "Plan one shopping day. The app uses the newest prices and the offers valid on that date."
+          : "The app finds the best day for each store in the month, using the month's usual prices."),
+        e("details", null,
+          e("summary", null, "More options (optional)"),
+          e("div", { className: "row", style: { marginTop: 8 } },
+            e("label", null, "Cost of each shop visit (Rs) ", e("input", { type: "number", min: 0, value: visit, placeholder: "0", onChange: (ev) => setVisit(ev.target.value), style: { width: 100 } })),
+            e("label", null, "Most stores I will visit ", e("select", { value: maxStores, onChange: (ev) => setMaxStores(ev.target.value) },
+              e("option", { value: "" }, "Any"), e("option", { value: "1" }, "1"), e("option", { value: "2" }, "2")))))),
+      error && e("div", { className: "err" }, error),
+      e("div", { ref: resRef }, res && e(Result, { res, info, planCards, onPlan: (p) => run(p) })),
+      e("p", { className: "muted", style: { marginTop: 24 } }, "Offers are taken from the banks' pages and are marked unverified until checked. Always confirm an offer with the bank before relying on it.")),
+    e("div", { className: "bar" }, e("div", { className: "in" },
+      e("span", null, chosen.length + (chosen.length === 1 ? " item" : " items") + " chosen"),
+      e("button", { className: "primary", disabled: busy || chosen.length === 0, onClick: () => run("best") }, busy ? "Working..." : "Find the cheapest way to shop"))));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(e(App));
+</script>
+</body>
+</html>

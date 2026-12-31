@@ -6,3 +6,4 @@ selenium>=4.20
 webdriver-manager>=4.0
 rapidfuzz>=3.6
 pulp==2.9.0
+flask>=3.0

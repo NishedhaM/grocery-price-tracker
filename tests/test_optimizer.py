@@ -132,6 +132,27 @@ class CardRecommendation(unittest.TestCase):
         self.assertEqual(missing, ["rice_cereals_x"])
 
 
+class LoadPrices(unittest.TestCase):
+    def test_as_of_takes_latest_and_skips_outliers(self):
+        import tempfile, os
+        head = "scrape_date,store,basket_id,item,category,pack_size,monthly_qty,product,pack_size_ratio,price_per_basket_pack,item_median,flag\n"
+        rows = ["2026-12-20,keells,B1,Rice,rice_cereals,5kg,1,x,1,1000,1000,",
+                "2026-12-28,keells,B1,Rice,rice_cereals,5kg,1,x,1,1100,1000,",
+                "2026-12-29,keells,B1,Rice,rice_cereals,5kg,1,x,1,300,1000,outlier",   # glitch: ignored
+                "2026-12-10,cargills,B1,Rice,rice_cereals,5kg,1,x,1,900,1000,",         # older than 7 days: ignored
+                "2026-12-27,arpico,B1,Rice,rice_cereals,5kg,1,x,1,1200,1000,"]
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, encoding="utf-8") as f:
+            f.write(head + "\n".join(rows) + "\n")
+        try:
+            items, price, dropped, newest = O.load_prices(f.name, as_of=D(2026, 12, 29))
+            self.assertEqual(price, {("keells", "B1"): 1100.0, ("arpico", "B1"): 1200.0})
+            self.assertEqual(newest, "2026-12-28")
+            _, mprice, _, _ = O.load_prices(f.name, month="2026-12")                     # month mode = median
+            self.assertAlmostEqual(mprice[("keells", "B1")], 1050.0)
+        finally:
+            os.unlink(f.name)
+
+
 class BruteForce(unittest.TestCase):
     """Random small cases: the ILP must equal full enumeration of every assignment, day and offer."""
 

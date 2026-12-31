@@ -1,7 +1,7 @@
 """Give a list of items, get the cheapest way to buy them and the best bank card to use.
 
-    python scripts/run_optimizer.py --month 2026-12
-    python scripts/run_optimizer.py --month 2026-12 --items my_items.csv
+    python scripts/run_optimizer.py --month 2026-12                      (a month's plan)
+    python scripts/run_optimizer.py --day 2026-12-29 --items my_items.csv  (what to buy on one day)
 
 Without --items the whole 70-item basket (data/basket.csv) is used. --items takes a CSV with the
 column basket_id (for example B001) or item (for example Samba rice) and an optional qty column.
@@ -10,6 +10,8 @@ The output has three parts: (1) which card / bank gives the lowest cost, (2) the
 for the best single card (or the cards given with --cards), (3) comparison with four baselines.
 
 Options
+  --day YYYY-MM-DD            plan a single shopping day: uses the newest prices (last 7 days) and only the
+                              offers valid on that day. Use this for "I want to buy these today".
   --cards "peoples,hnb"       show the plan for these cards instead of the best single card
   --visit-cost 0              Rs cost you put on each store visit (travel / time)
   --max-stores 3              most stores you are willing to visit
@@ -27,8 +29,9 @@ from src import optimizer as O  # noqa: E402
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--month", required=True, help="YYYY-MM: prices = median of this month's data; "
-                                                    "shopping days = the days of this month")
+    ap.add_argument("--month", default=None, help="YYYY-MM: prices = median of this month's data; "
+                                                  "shopping days = the days of this month")
+    ap.add_argument("--day", default=None, help="YYYY-MM-DD: shop on this one day, newest prices")
     ap.add_argument("--items", default=None, help="CSV of the items you want (default: whole basket)")
     ap.add_argument("--cards", default=None)
     ap.add_argument("--visit-cost", type=float, default=0.0)
@@ -38,18 +41,30 @@ def main():
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
 
-    items, price, dropped = O.load_prices(a.cost_table, a.month)
+    if bool(a.month) == bool(a.day):
+        sys.exit("Give exactly one of --month or --day")
     offers = O.load_offers(a.offers)
-    days = O.month_days(a.month)
-    if not items:
-        sys.exit(f"No prices found for {a.month} in {a.cost_table}")
+    if a.day:
+        day = O.dt.date.fromisoformat(a.day)
+        items, price, dropped, newest = O.load_prices(a.cost_table, as_of=day)
+        days, label = [day], f"{day:%A %d %b %Y}"
+        if newest is None:
+            sys.exit(f"No prices in the 7 days before {a.day}. Rebuild the cost table first.")
+        if (day - O.dt.date.fromisoformat(newest)).days > 1:
+            print(f"WARNING: newest prices are from {newest}, {(day - O.dt.date.fromisoformat(newest)).days} days before "
+                  f"{a.day}. Rebuild the cost table (build_cost_table.py) for fresher prices.")
+    else:
+        items, price, dropped, newest = O.load_prices(a.cost_table, a.month)
+        days, label = O.month_days(a.month), a.month
+        if not items:
+            sys.exit(f"No prices found for {a.month} in {a.cost_table}")
     if a.items:
         items, missing = O.select_items(items, O.load_wanted(a.items))
         if missing:
             print(f"WARNING: not found or no price this month: {', '.join(missing)}")
         if not items:
             sys.exit("None of your items have a price")
-    print(f"Month {a.month}: planning {len(items)} items"
+    print(f"{label}: planning {len(items)} items"
           + (f" (no price at any store: {', '.join(dropped)})" if dropped and not a.items else ""))
 
     # (1) which card is best
@@ -88,7 +103,7 @@ def main():
         print(f"   {name:24s}{c:12,.0f}{(c - plan['total']) / c * 100:11.1f}%")
     print(f"   {'ILP (optimal)':24s}{plan['total']:12,.0f}")
 
-    out = Path(a.out or ROOT / "data" / f"optimal_plan_{a.month}.csv")
+    out = Path(a.out or ROOT / "data" / f"optimal_plan_{a.day or a.month}.csv")
     with open(out, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["basket_id", "item", "category", "store", "monthly_qty", "price_per_pack", "line_cost"])

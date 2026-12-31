@@ -109,22 +109,40 @@ def month_days(month):
     return out
 
 
-def load_prices(cost_table_path, month):
-    """Median price per (store, basket_id) over the month, outliers excluded.
-    Returns items (list of dicts), price {(store, id): price}, dropped (ids with no price)."""
+def load_prices(cost_table_path, month=None, as_of=None, lookback_days=7):
+    """Price per (store, basket_id), outliers excluded.
+
+    month="2026-12"  -> median over that month (a monthly plan)
+    as_of=date       -> the most recent price seen in the `lookback_days` days up to that date
+                        (use this to decide what to buy on a particular day)
+    Returns items (list of dicts), price {(store, id): price}, dropped (ids with no price),
+    newest (the latest scrape date used, or None).
+    """
     obs = defaultdict(list)
     meta = {}
+    newest = None
+    start = (as_of - dt.timedelta(days=lookback_days)).isoformat() if as_of else None
     with open(cost_table_path, newline="", encoding="utf-8") as f:
         for r in csv.DictReader(f):
             meta[r["basket_id"]] = dict(id=r["basket_id"], name=r["item"], category=r["category"],
                                         qty=float(r["monthly_qty"]))
-            if not r["scrape_date"].startswith(month) or r["flag"]:
+            d = r["scrape_date"]
+            if r["flag"]:
                 continue
-            obs[(r["store"], r["basket_id"])].append(float(r["price_per_basket_pack"]))
-    price = {k: statistics.median(v) for k, v in obs.items()}
+            if as_of:
+                if not (start <= d <= as_of.isoformat()):
+                    continue
+            elif not d.startswith(month):
+                continue
+            obs[(r["store"], r["basket_id"])].append((d, float(r["price_per_basket_pack"])))
+            newest = d if newest is None or d > newest else newest
+    if as_of:
+        price = {k: max(v)[1] for k, v in obs.items()}               # latest date wins
+    else:
+        price = {k: statistics.median(p for _, p in v) for k, v in obs.items()}
     items = [meta[i] for i in sorted(meta) if any((s, i) in price for s in STORES)]
     dropped = [i for i in sorted(meta) if not any((s, i) in price for s in STORES)]
-    return items, price, dropped
+    return items, price, dropped, newest
 
 
 # --------------------------------------------------------------------------

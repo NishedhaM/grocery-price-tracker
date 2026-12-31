@@ -1,0 +1,7 @@
+basket_id,item,category,store,monthly_qty,price_per_pack,line_cost
+B001,Samba rice,rice_cereals,cargills,2.0,1085.0,2170.0
+B044,Big onion,vegetables,keells,1.0,330.0,330.0
+B051,Cabbage,vegetables,cargills,2.0,690.0,1380.0
+B037,Black tea,beverages,cargills,1.0,800.0,800.0
+B013,Soya meat,pulses,keells,1.0,115.0,115.0
+B019,Cheese slices,dairy,cargills,3.0,1100.0,3300.0
